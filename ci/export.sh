@@ -38,6 +38,7 @@ if [ "$export_project_only" != "true" ]; then
   stop "Export Project Only is disabled" "Set application/export_project_only=true in export_presets.cfg so Godot exports the Xcode project without invoking codesign."
 fi
 
+make_out
 if [ ! -d ".godot/imported" ]; then
   echo "=== Importing Godot resources ==="
   "$GODOT_BIN" --headless --path . --import || true
@@ -59,6 +60,9 @@ if ! plutil -lint "$pbxproj" >/dev/null; then
 fi
 if [ ! -s "$pck" ]; then
   stop "Game .pck file was not exported" "Expected non-empty $pck beside $xcodeproj."
+fi
+if grep -aqE 'ci-out/|docs/game\.png' "$pck"; then
+  stop "Build files ended up in the game" "Godot packed files from ci-out/ or docs/ into $pck. Keep an empty .gdignore in both folders."
 fi
 
 iconset="$export_dir/$export_name/Images.xcassets/AppIcon.appiconset"

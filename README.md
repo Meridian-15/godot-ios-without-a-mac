@@ -4,7 +4,13 @@ Keep your Godot 4 game as plain text files (GDScript, `.tscn`, `project.godot`, 
 
 **Why there is no iOS Simulator build here:** Godot 4.8's stock iOS export templates cannot link for the iOS Simulator on Apple silicon Macs. Godot's [iOS build script](https://github.com/godotengine/godot-build-scripts/blob/main/build-ios/build.sh) disables `arm64` simulator archives and ships `x86_64`-only `.a` libraries inside an `arm64`-labeled slice ([issue #118161](https://github.com/godotengine/godot/issues/118161), [issue #122379](https://github.com/godotengine/godot/issues/122379)). Instead of failing on the simulator, this workflow runs the game directly on the macOS runner for two seconds, verifies the main scene loop advances, and saves `game.png` with Godot's `get_viewport().get_texture().get_image()` when a display is available (or falls back to a headless GDScript smoke check).
 
-*First GitHub Actions `xcode-27` run for this template: pending the first run.* On December 30, 2026, we verified the Mac export and unsigned Xcode 27.3 device build steps on a Mac mini M6 without `sudo` using a minimal test project: Godot 4.8 headless exported in 8 seconds and `xcodebuild` compiled the unsigned `arm64` iPhone app in 7 seconds.
+<img src="docs/game.png" width="230" alt="This template's Godot game, running on GitHub's Mac and captured by Godot itself">
+
+That's this repository's game on December 30, 2026, from [its first run](https://github.com/Meridian-15/godot-ios-without-a-mac/actions/runs/52659266744): 2 minutes 8 seconds on GitHub's Mac with nothing cached. Godot and its iOS template took 29 seconds of them, the check with this picture 33, the export 11 and the iPhone file 31.
+
+Getting that Mac took longer. GitHub gave up four times after 15 minutes in its queue ("The job was not acquired by Runner"), and the fifth try got one after 5 minutes. If yours ends like that, nothing is wrong with your game: press **Re-run failed jobs**. [Is GitHub's queue long right now?](https://roomier.dev/mac/github-macos-runners)
+
+On a Mac mini M6 of ours, a minimal Godot 4.8 project exported in 8 seconds, and Xcode 27.3 compiled the unsigned iPhone app in 7.
 
 ## Free ways from Windows or Linux
 
@@ -37,7 +43,7 @@ Note on **C# (.NET)**: Godot 4.8's [Apple Embedded exporter](https://github.com/
 
 ## What comes out
 
-`build` runs on every push to `main` and every pull request with no Apple account. Manual runs with **Sign** checked and `v*` tags also run `secrets` and `ship`. Status for all GitHub Actions jobs below: **pending the first run**.
+`build` runs on every push to `main` and every pull request with no Apple account. Manual runs with **Sign** checked and `v*` tags also run `secrets` and `ship`. `build` is green ([first run](https://github.com/Meridian-15/godot-ios-without-a-mac/actions/runs/52659266744)). `ship` needs an Apple account and hasn't been tried.
 
 | Job | Runner | Needs Apple account? | Artifact | What it proves |
 | --- | --- | --- | --- | --- |
@@ -99,6 +105,7 @@ Open **Actions -> iOS -> Run workflow**, check **Sign** (and **Upload** for Test
 | --- | --- | --- |
 | iOS Simulator build fails with `Undefined symbols for architecture arm64` | Godot 4.8's official iOS template disables `arm64` simulator builds and packs `x86_64`-only `.a` files in an `arm64`-labeled slice. This template compiles for real `arm64` devices (`generic/platform=iOS`) and smoke-checks the game directly on macOS instead. | [godot-build-scripts](https://github.com/godotengine/godot-build-scripts/blob/main/build-ios/build.sh), [godot#118161](https://github.com/godotengine/godot/issues/118161), [godot#122379](https://github.com/godotengine/godot/issues/122379) |
 | Xcode cannot open the exported `project.pbxproj` | Godot writes unquoted `MARKETING_VERSION = $short_version;`, `CURRENT_PROJECT_VERSION = $version;`, and `DEVELOPMENT_TEAM = $team_id;`. Leaving version or team fields empty produces broken `project.pbxproj` syntax, and missing an icon fails iOS icon export. This template sets all of them, provides a 1024x1024 `icon.svg` that Godot renders into all 16 iOS icon sizes, and runs `plutil -lint` in `ci/export.sh`. | [Godot 4.8 `project.pbxproj`](https://github.com/godotengine/godot/blob/4.8-stable/misc/dist/apple_embedded_xcode/godot_apple_embedded.xcodeproj/project.pbxproj), [Godot 4.8 exporter](https://github.com/godotengine/godot/blob/4.8-stable/editor/export/editor_export_platform_apple_embedded.cpp#L2409-L2462) |
+| Pictures or build files end up inside your game | Godot imports every picture in the project folder and packs it into the `.pck`, screenshots of a CI run too. `ci-out/` and `docs/` hold an empty `.gdignore`, which makes Godot skip the folder, and `ci/export.sh` stops if one of them slips in. | [Godot's project organization](https://docs.godotengine.org/en/stable/tutorials/best_practices/project_organization.html) |
 | Headless iOS export refuses to run | Godot's `has_valid_project_configuration()` fails command-line iOS export unless `textures/vram_compression/import_etc2_astc=true` is enabled in `project.godot`. `ci/export.sh` checks this before calling Godot. | [Godot 4.8 exporter](https://github.com/godotengine/godot/blob/4.8-stable/editor/export/editor_export_platform_apple_embedded.cpp#L2566-L2571) |
 | App closes on iOS 27 / rejected by Xcode 27 requirements | From April 2027, App Store uploads require Xcode 27 and UIKit scene support (`UIApplicationSceneManifest`). Godot 4.6.2 added it; 4.6.1 and older omit it. This template pins Godot 4.8 and verifies `UIApplicationSceneManifest` in `Info.plist`. | [Godot PR #116395](https://github.com/godotengine/godot/pull/116395), [Apple TN3187](https://developer.apple.com/documentation/technotes/tn3187-migrating-to-the-uikit-scene-based-life-cycle), [Xcode 27 deadline](https://roomier.dev/mac/itms-90725-sdk-version-issue) |
 | `Apple Distribution` clashes with automatic signing in Xcode | Godot defaults `application/code_sign_identity_release` to `Apple Distribution`. This preset sets `Apple Development` for local/unsigned exports, and `ci/archive.sh` switches `Release` cleanly to manual signing when secrets are present. | [Godot 4.8 exporter](https://github.com/godotengine/godot/blob/4.8-stable/editor/export/editor_export_platform_apple_embedded.cpp#L885) |
@@ -119,7 +126,7 @@ Checked December 30, 2026: **Godot `4.8-stable`** ([release](https://github.com/
 
 - **Checked offline (`ci/selftest.sh`):** syntax and permissions on all 12 scripts, Godot 4.8 project and `export_presets.cfg` fields, `godot_meta` parsing and overrides, `verify_sha512`, `check_png_rendered`, `ci/secrets.sh`, `ci/upload.sh`, `ci/xcode.sh 27` RC skipping, mocked `ci/export.sh`, mocked `ci/build-unsigned.sh`, mocked `ci/archive.sh` against a Godot-shaped `project.pbxproj`, and workflow permissions.
 - **Verified on our Mac mini M6 (December 30, 2026, minimal test project):** downloading Godot 4.8 macOS arm64 and `ios.zip` template without `sudo`, headless iOS Xcode project export (8 seconds), unsigned Xcode 27.3 `arm64` device build (7 seconds), and confirming via `lipo -info` that the stock 4.8 simulator library ships `x86_64` only.
-- **Pending the first run:** running `.github/workflows/ios.yml` (`build` job: `ci/godot.sh`, `ci/smoke.sh` screenshot capture, `ci/export.sh`, `ci/build-unsigned.sh`) and `.github/workflows/scripts.yml` on GitHub Actions.
+- **Green on GitHub Actions (December 30, 2026):** the `build` job of `.github/workflows/ios.yml` on `xcode-27` with Xcode 27.2 ([run](https://github.com/Meridian-15/godot-ios-without-a-mac/actions/runs/52659266744)): the game ran for 2 seconds and drew its picture, Godot exported 16 icons and the scene manifest, and Xcode built the unsigned `arm64` `.ipa`.
 - **Not tried:** real Apple signing and TestFlight upload (`ship` job, requires a paid Apple Developer account) and C# (.NET) Godot exports.
 
 ## When you want Xcode on a Mac from Windows

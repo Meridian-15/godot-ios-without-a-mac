@@ -299,7 +299,7 @@ for out_ipa in "$@"; do :; done
 out_dir="$(dirname "$out_ipa")"
 mkdir -p "$out_dir/OrbitTap.xcodeproj" "$out_dir/OrbitTap/Images.xcassets/AppIcon.appiconset"
 printf '// !$*UTF8*$!\n{\n\tobjects = {};\n}\n' > "$out_dir/OrbitTap.xcodeproj/project.pbxproj"
-printf 'pck-bytes' > "$out_dir/OrbitTap.pck"
+printf '%s' "${MOCK_PCK:-pck-bytes}" > "$out_dir/OrbitTap.pck"
 for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do
   printf 'png' > "$out_dir/OrbitTap/Images.xcassets/AppIcon.appiconset/Icon-$i.png"
 done
@@ -311,8 +311,13 @@ MOCK
   if (cd "$exp_repo" && MOCK_OMIT_PLIST=1 CI_GODOT_BIN="$exp_repo/mockbin/godot" bash ci/export.sh >/dev/null 2>&1); then
     fail "ci/export.sh passed without Info.plist"
   fi
+  if (cd "$exp_repo" && MOCK_PCK='res://ci-out/game.png.import' CI_GODOT_BIN="$exp_repo/mockbin/godot" bash ci/export.sh >/dev/null 2>&1); then
+    fail "ci/export.sh passed with CI files inside the .pck"
+  fi
   (cd "$exp_repo" && CI_GODOT_BIN="$exp_repo/mockbin/godot" bash ci/export.sh >/dev/null)
-  ok "ci/export.sh rejects missing Info.plist and verifies icons, .pck, and UIApplicationSceneManifest"
+  [ -f "$exp_repo/ci-out/.gdignore" ] || fail "ci/export.sh did not hide ci-out from Godot"
+  [ -f docs/.gdignore ] || fail "docs/.gdignore is missing, so Godot would pack docs/ into the game"
+  ok "ci/export.sh rejects missing Info.plist and CI files inside the .pck, and verifies icons and UIApplicationSceneManifest"
 
   # 9c. Mocked ci/build-unsigned.sh fails loudly when .pck or arm64 binary is missing, passes when complete.
   uns_repo="$tmp/uns-repo"

@@ -12,7 +12,7 @@ if [ ! -x "$GODOT_BIN" ]; then
   stop "Godot executable not found" "Run ci/godot.sh before ci/smoke.sh."
 fi
 
-mkdir -p "$OUT_DIR"
+make_out
 out_abs="$(cd "$OUT_DIR" && pwd)"
 png_path="$out_abs/game.png"
 work="$(mktemp -d "$TEMP/godot-smoke-$RUN.XXXXXX")"

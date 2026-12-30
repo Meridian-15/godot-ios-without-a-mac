@@ -34,6 +34,13 @@ stop() {
   exit 1
 }
 
+# Makes the output folder and hides it from Godot, which otherwise imports ci-out/game.png
+# and packs it into your game's .pck. An empty .gdignore makes Godot skip a folder.
+make_out() {
+  mkdir -p "$OUT_DIR"
+  : > "$OUT_DIR/.gdignore"
+}
+
 tell() {
   if [ -n "${GITHUB_ENV:-}" ]; then
     echo "$1=$2" >> "$GITHUB_ENV"
