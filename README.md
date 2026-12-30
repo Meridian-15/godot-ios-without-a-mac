@@ -6,7 +6,7 @@ Keep your Godot 4 game as plain text files (GDScript, `.tscn`, `project.godot`, 
 
 <img src="docs/game.png" width="230" alt="This template's Godot game, running on GitHub's Mac and captured by Godot itself">
 
-That's this repository's game on December 30, 2026, from [its first run](https://github.com/Meridian-15/godot-ios-without-a-mac/actions/runs/52659266744): 2 minutes 8 seconds on GitHub's Mac with nothing cached. Godot and its iOS template took 29 seconds of them, the check with this picture 33, the export 11 and the iPhone file 31.
+That's this repository's game on December 30, 2026, from [its first run](https://github.com/Meridian-15/godot-ios-without-a-mac/actions/runs/52659266744): 2 minutes 8 seconds on GitHub's Mac with nothing cached. Godot and its iOS template took 29 seconds of them, the check with this picture 33, the export 11 and the iPhone file 31. [The next one](https://github.com/Meridian-15/godot-ios-without-a-mac/actions/runs/52703124099), with both cached, took 1 minute 42.
 
 Getting that Mac took longer. GitHub gave up four times after 15 minutes in its queue ("The job was not acquired by Runner"), and the fifth try got one after 5 minutes. If yours ends like that, nothing is wrong with your game: press **Re-run failed jobs**. [Is GitHub's queue long right now?](https://roomier.dev/mac/github-macos-runners)
 
