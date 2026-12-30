@@ -22,7 +22,7 @@ else
   echo "Using cached Godot binary: $GODOT_BIN"
 fi
 
-if [ ! -f "$GODOT_TPL_DIR/ios.zip" ] || [ ! -f "$GODOT_TPL_DIR/version.txt" ]; then
+if [ ! -s "$GODOT_TPL_DIR/ios.zip" ] || [ ! -s "$GODOT_TPL_DIR/version.txt" ]; then
   echo "=== Downloading Godot $GODOT_RELEASE export templates ==="
   curl -fSL --retry 3 --retry-delay 5 "$GODOT_TPL_URL" -o "$work/$GODOT_TPL_ASSET"
   echo "Verifying SHA-512 for $GODOT_TPL_ASSET..."
@@ -43,6 +43,9 @@ fi
 
 if [ ! -x "$GODOT_BIN" ]; then
   stop "Godot executable not found" "Expected executable at $GODOT_BIN after unpacking $GODOT_MAC_ASSET."
+fi
+if [ ! -s "$GODOT_TPL_DIR/ios.zip" ]; then
+  stop "Godot iOS export template missing" "Expected non-empty $GODOT_TPL_DIR/ios.zip after unpacking $GODOT_TPL_ASSET."
 fi
 
 tell GODOT_BIN "$GODOT_BIN"

@@ -39,6 +39,7 @@ grep -q 'config/version=' project.godot || fail "project.godot missing config/ve
 grep -q 'application/export_project_only=true' export_presets.cfg || fail "export_presets.cfg missing export_project_only=true"
 grep -q 'icons/icon_1024x1024="res://icon.svg"' export_presets.cfg || fail "export_presets.cfg missing icons/icon_1024x1024"
 grep -q 'CI_SMOKE_OK' main.gd || fail "main.gd missing CI_SMOKE_OK hook"
+grep -q '_ci_distance' main.gd || fail "main.gd missing cumulative travel distance check"
 grep -q 'get_viewport().get_texture()' main.gd || fail "main.gd missing viewport screenshot capture"
 ok "Godot 4.8 project files, iOS preset fields, and CI smoke hook"
 
@@ -53,6 +54,7 @@ ok "Godot 4.8 project files, iOS preset fields, and CI smoke hook"
 [ "$(godot_meta team_id)" = "0000000000" ] || fail "team_id mismatch"
 [ "$(godot_meta short_version)" = "1.0.0" ] || fail "short_version mismatch"
 [ "$(godot_meta version)" = "1" ] || fail "version mismatch"
+[ "$(godot_meta export_project_only)" = "true" ] || fail "export_project_only mismatch"
 [ "$(godot_meta export_name)" = "OrbitTap" ] || fail "export_name mismatch"
 [ "$(godot_meta xcodeproj)" = "ci-out/xcode/OrbitTap.xcodeproj" ] || fail "xcodeproj mismatch"
 [ "$(CI_BUNDLE_ID="org.custom.game" godot_meta bundle_id)" = "org.custom.game" ] || fail "CI_BUNDLE_ID override mismatch"
@@ -182,7 +184,13 @@ PLIST
 			attributes = {
 				TargetAttributes = {
 					D0BCFE3318AEBDA2004A7AAE = {
+						SystemCapabilities = {
+							com.apple.Push = {
+								enabled = 0;
+							};
+						};
 						DevelopmentTeam = 0000000000;
+						LastSwiftMigration = 1250;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -277,6 +285,82 @@ MOCK
   [ -s "$arch_repo/ci-out/ipa/dSYMs.zip" ] || fail "ci/archive.sh did not produce dSYMs.zip"
   cmp -s "$tmp/pbx.before" "$arch_repo/ci-out/xcode/OrbitTap.xcodeproj/project.pbxproj" || fail "ci/archive.sh did not restore project.pbxproj"
   ok "ci/archive.sh mocked archive, Godot TargetAttributes + Release patch, and restore"
+
+  # 9b. Mocked ci/export.sh fails loudly when Info.plist is missing and passes when complete.
+  exp_repo="$tmp/exp-repo"
+  mkdir -p "$exp_repo/ci" "$exp_repo/.godot/imported" "$exp_repo/mockbin"
+  cp ci/common.sh ci/export.sh "$exp_repo/ci/"
+  cp project.godot export_presets.cfg "$exp_repo/"
+  cat > "$exp_repo/mockbin/godot" <<'MOCK'
+#!/bin/bash
+set -euo pipefail
+out_ipa=""
+for out_ipa in "$@"; do :; done
+out_dir="$(dirname "$out_ipa")"
+mkdir -p "$out_dir/OrbitTap.xcodeproj" "$out_dir/OrbitTap/Images.xcassets/AppIcon.appiconset"
+printf '// !$*UTF8*$!\n{\n\tobjects = {};\n}\n' > "$out_dir/OrbitTap.xcodeproj/project.pbxproj"
+printf 'pck-bytes' > "$out_dir/OrbitTap.pck"
+for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do
+  printf 'png' > "$out_dir/OrbitTap/Images.xcassets/AppIcon.appiconset/Icon-$i.png"
+done
+if [ "${MOCK_OMIT_PLIST:-0}" != "1" ]; then
+  printf '<plist><dict><key>UIApplicationSceneManifest</key><dict/></dict></plist>\n' > "$out_dir/OrbitTap/OrbitTap-Info.plist"
+fi
+MOCK
+  chmod +x "$exp_repo/mockbin/godot"
+  if (cd "$exp_repo" && MOCK_OMIT_PLIST=1 CI_GODOT_BIN="$exp_repo/mockbin/godot" bash ci/export.sh >/dev/null 2>&1); then
+    fail "ci/export.sh passed without Info.plist"
+  fi
+  (cd "$exp_repo" && CI_GODOT_BIN="$exp_repo/mockbin/godot" bash ci/export.sh >/dev/null)
+  ok "ci/export.sh rejects missing Info.plist and verifies icons, .pck, and UIApplicationSceneManifest"
+
+  # 9c. Mocked ci/build-unsigned.sh fails loudly when .pck or arm64 binary is missing, passes when complete.
+  uns_repo="$tmp/uns-repo"
+  mkdir -p "$uns_repo/ci" "$uns_repo/ci-out/xcode/OrbitTap.xcodeproj" "$uns_repo/mockbin"
+  cp ci/common.sh ci/build-unsigned.sh "$uns_repo/ci/"
+  cp project.godot export_presets.cfg "$uns_repo/"
+  cat > "$uns_repo/mockbin/xcodebuild" <<'MOCK'
+#!/bin/bash
+set -euo pipefail
+dd=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -derivedDataPath) dd="$2"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+app="$dd/Build/Products/Release-iphoneos/OrbitTap.app"
+mkdir -p "$app"
+printf '<plist/>' > "$app/Info.plist"
+if [ "${MOCK_OMIT_BIN:-0}" != "1" ]; then
+  printf '#!/bin/sh\n' > "$app/OrbitTap"
+  chmod +x "$app/OrbitTap"
+fi
+if [ "${MOCK_OMIT_PCK:-0}" != "1" ]; then
+  printf 'game-pck' > "$app/OrbitTap.pck"
+fi
+MOCK
+  cat > "$uns_repo/mockbin/file" <<'MOCK'
+#!/bin/bash
+if [ "${MOCK_BAD_ARCH:-0}" = "1" ]; then
+  echo "$1: Mach-O 64-bit executable x86_64"
+else
+  echo "$1: Mach-O 64-bit executable arm64"
+fi
+MOCK
+  chmod +x "$uns_repo/mockbin/xcodebuild" "$uns_repo/mockbin/file"
+  if (cd "$uns_repo" && PATH="$uns_repo/mockbin:$PATH" MOCK_OMIT_PCK=1 bash ci/build-unsigned.sh >/dev/null 2>&1); then
+    fail "ci/build-unsigned.sh passed without game .pck"
+  fi
+  if (cd "$uns_repo" && PATH="$uns_repo/mockbin:$PATH" MOCK_OMIT_BIN=1 bash ci/build-unsigned.sh >/dev/null 2>&1); then
+    fail "ci/build-unsigned.sh passed without compiled binary"
+  fi
+  if (cd "$uns_repo" && PATH="$uns_repo/mockbin:$PATH" MOCK_BAD_ARCH=1 bash ci/build-unsigned.sh >/dev/null 2>&1); then
+    fail "ci/build-unsigned.sh passed with non-arm64 binary"
+  fi
+  (cd "$uns_repo" && PATH="$uns_repo/mockbin:$PATH" bash ci/build-unsigned.sh >/dev/null)
+  [ -s "$uns_repo/ci-out/OrbitTap-unsigned.ipa" ] || fail "ci/build-unsigned.sh did not create OrbitTap-unsigned.ipa"
+  ok "ci/build-unsigned.sh verifies arm64 binary, bundled .pck, Info.plist, and .ipa zip entries"
 fi
 
 # 10. Workflows use minimal permissions and reference existing scripts.

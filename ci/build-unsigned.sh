@@ -37,8 +37,21 @@ if [ -z "$app_path" ] || [ ! -d "$app_path" ]; then
 fi
 
 bin_path="$app_path/$export_name"
-if [ -f "$bin_path" ]; then
-  file "$bin_path"
+if [ ! -s "$bin_path" ] || [ ! -x "$bin_path" ]; then
+  stop "Compiled iOS binary missing from .app bundle" "Expected executable binary at $bin_path."
+fi
+bin_info="$(file "$bin_path")"
+echo "$bin_info"
+case "$bin_info" in
+  *arm64*) ;;
+  *) stop "Compiled iOS binary is not arm64" "file reported: $bin_info" ;;
+esac
+
+if [ ! -s "$app_path/${export_name}.pck" ]; then
+  stop "Game .pck missing from .app bundle" "Expected non-empty $app_path/${export_name}.pck inside $app_path."
+fi
+if [ ! -s "$app_path/Info.plist" ]; then
+  stop "Info.plist missing from .app bundle" "Expected non-empty $app_path/Info.plist inside $app_path."
 fi
 
 cp -R "$app_path" "$work/ipa/Payload/"
@@ -48,6 +61,16 @@ rm -f "$out_ipa"
 
 if [ ! -s "$out_ipa" ]; then
   stop "Failed to package unsigned .ipa" "$out_ipa was not created."
+fi
+
+entries_file="$work/ipa-entries.txt"
+unzip -Z1 "$out_ipa" > "$entries_file"
+app_dir_name="$(basename "$app_path")"
+if ! grep -Fqx "Payload/${app_dir_name}/${export_name}" "$entries_file"; then
+  stop "Unsigned .ipa is missing app binary" "Expected Payload/${app_dir_name}/${export_name} inside $out_ipa."
+fi
+if ! grep -Fqx "Payload/${app_dir_name}/${export_name}.pck" "$entries_file"; then
+  stop "Unsigned .ipa is missing game .pck" "Expected Payload/${app_dir_name}/${export_name}.pck inside $out_ipa."
 fi
 
 ls -lh "$out_ipa"

@@ -43,8 +43,8 @@ jobs:
         uses: actions/cache@v6.1.0
         with:
           path: |
-            ~/.cache/godot-ios/4.8-stable
-            ~/Library/Application Support/Godot/export_templates/4.8.stable
+            ~/.cache/godot-ios/${{ env.GODOT_RELEASE }}
+            ~/Library/Application Support/Godot/export_templates/${{ env.GODOT_VERSION }}.stable
           key: godot-ios-${{ runner.os }}-${{ runner.arch }}-${{ env.GODOT_RELEASE }}-v1
       - name: Install Godot and iOS export template (verified SHA-512)
         run: ci/godot.sh
@@ -102,8 +102,8 @@ jobs:
         uses: actions/cache@v6.1.0
         with:
           path: |
-            ~/.cache/godot-ios/4.8-stable
-            ~/Library/Application Support/Godot/export_templates/4.8.stable
+            ~/.cache/godot-ios/${{ env.GODOT_RELEASE }}
+            ~/Library/Application Support/Godot/export_templates/${{ env.GODOT_VERSION }}.stable
           key: godot-ios-${{ runner.os }}-${{ runner.arch }}-${{ env.GODOT_RELEASE }}-v1
       - name: Install Godot and iOS export template (verified SHA-512)
         run: ci/godot.sh

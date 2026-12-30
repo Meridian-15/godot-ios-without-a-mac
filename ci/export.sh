@@ -14,13 +14,13 @@ short_ver="$(godot_meta short_version || true)"
 ver="$(godot_meta version || true)"
 bundle_id="$(godot_meta bundle_id || true)"
 team_id="$(godot_meta team_id || true)"
+export_project_only="$(godot_meta export_project_only || true)"
 preset_name="$(godot_meta preset_name || true)"
 export_dir="$(godot_meta export_dir)"
 export_name="$(godot_meta export_name)"
 xcodeproj="$(godot_meta xcodeproj)"
 pbxproj="$(godot_meta pbxproj)"
 pck="$(godot_meta pck)"
-ipa_export_path="$(godot_meta ipa_export_path)"
 
 if [ "$etc2" != "true" ]; then
   stop "ETC2/ASTC texture compression is disabled" "Set textures/vram_compression/import_etc2_astc=true in project.godot or headless iOS export fails."
@@ -34,6 +34,9 @@ fi
 if [ -z "$bundle_id" ] || [ -z "$team_id" ]; then
   stop "Bundle ID or App Store Team ID is missing" "Set application/bundle_identifier and a 10-character application/app_store_team_id in export_presets.cfg."
 fi
+if [ "$export_project_only" != "true" ]; then
+  stop "Export Project Only is disabled" "Set application/export_project_only=true in export_presets.cfg so Godot exports the Xcode project without invoking codesign."
+fi
 
 if [ ! -d ".godot/imported" ]; then
   echo "=== Importing Godot resources ==="
@@ -42,9 +45,11 @@ fi
 
 rm -rf "${export_dir:?}"
 mkdir -p "$export_dir"
+export_dir_abs="$(cd "$export_dir" && pwd)"
+ipa_export_abs="$export_dir_abs/${export_name}.ipa"
 
-echo "=== Exporting iOS Xcode project headless ($preset_name -> $ipa_export_path) ==="
-"$GODOT_BIN" --headless --path . --export-release "$preset_name" "$ipa_export_path"
+echo "=== Exporting iOS Xcode project headless ($preset_name -> $ipa_export_abs) ==="
+"$GODOT_BIN" --headless --path . --export-release "$preset_name" "$ipa_export_abs"
 
 if [ ! -f "$pbxproj" ]; then
   stop "Xcode project was not exported" "Expected $pbxproj after Godot headless export."
@@ -66,7 +71,10 @@ if [ "$icon_count" -lt 16 ]; then
 fi
 
 info_plist="$export_dir/$export_name/${export_name}-Info.plist"
-if [ -f "$info_plist" ] && ! grep -q "UIApplicationSceneManifest" "$info_plist"; then
+if [ ! -f "$info_plist" ]; then
+  stop "Exported Info.plist is missing" "Expected $info_plist after Godot headless export."
+fi
+if ! grep -q "UIApplicationSceneManifest" "$info_plist"; then
   stop "UIApplicationSceneManifest missing from Info.plist" "Xcode 27 / iOS 27 requires UIKit scene support (added in Godot 4.6.2, PR #116395)."
 fi
 

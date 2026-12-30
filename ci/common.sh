@@ -20,7 +20,7 @@ GODOT_MAC_SHA512="${CI_GODOT_MAC_SHA512:-3df1db4f3b3ecfaf9d759166e3129881a3cf88e
 GODOT_TPL_SHA512="${CI_GODOT_TPL_SHA512:-1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307}"
 
 GODOT_CACHE_DIR="${CI_GODOT_DIR:-$HOME/.cache/godot-ios/$GODOT_RELEASE}"
-GODOT_BIN="${CI_GODOT_BIN:-$GODOT_CACHE_DIR/Godot.app/Contents/MacOS/Godot}"
+GODOT_BIN="${CI_GODOT_BIN:-${GODOT_BIN:-$GODOT_CACHE_DIR/Godot.app/Contents/MacOS/Godot}}"
 GODOT_TPL_BASE="${CI_GODOT_TPL_BASE:-$HOME/Library/Application Support/Godot/export_templates}"
 GODOT_TPL_DIR="$GODOT_TPL_BASE/${GODOT_VERSION}.stable"
 
@@ -44,8 +44,8 @@ tell() {
 
 # Reads project.godot and export_presets.cfg using Python stdlib only.
 # Fields: project_name | config_icon | config_version | import_etc2_astc | preset_name |
-#         bundle_id | team_id | short_version | version | export_name | export_dir |
-#         xcodeproj | pbxproj | pck | ipa_export_path
+#         bundle_id | team_id | short_version | version | export_project_only |
+#         export_name | export_dir | xcodeproj | pbxproj | pck | ipa_export_path
 godot_meta() {
   local field="$1"
   local proj_file="${CI_PROJECT_GODOT:-project.godot}"
@@ -115,6 +115,7 @@ bundle_id = override_bundle or opts_sec.get("application/bundle_identifier", "")
 team_id = opts_sec.get("application/app_store_team_id", "")
 short_version = opts_sec.get("application/short_version", "") or config_version
 version = opts_sec.get("application/version", "") or config_version
+export_project_only = opts_sec.get("application/export_project_only", "").lower()
 
 raw_export_path = preset_sec.get("export_path", "")
 export_name = ""
@@ -142,6 +143,7 @@ values = {
     "team_id": team_id,
     "short_version": short_version,
     "version": version,
+    "export_project_only": export_project_only,
     "export_name": export_name,
     "export_dir": export_dir,
     "xcodeproj": xcodeproj,

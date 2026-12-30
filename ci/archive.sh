@@ -68,26 +68,37 @@ if cfg_id is None:
 with open(pbx_path, "r", encoding="utf-8") as f:
     text = f.read()
 
-# Patch TargetAttributes for the application target (ProvisioningStyle + DevelopmentTeam).
-ta_pat = re.compile(
-    r"(\b" + re.escape(target_id) + r"\s*=\s*\{)(.*?)(\n[ \t]*\};)",
-    re.S,
-)
-for m in ta_pat.finditer(text):
-    block = m.group(2)
-    if "ProvisioningStyle" in block or "DevelopmentTeam" in block:
-        updated = re.sub(
-            r"([ \t]*ProvisioningStyle\s*=\s*)[^;]+;",
-            lambda gm: gm.group(1) + "Manual;",
-            block,
-        )
-        updated = re.sub(
-            r"([ \t]*DevelopmentTeam\s*=\s*)[^;]+;",
-            lambda gm: gm.group(1) + f"{team};",
-            updated,
-        )
-        text = text[:m.start(2)] + updated + text[m.end(2):]
-        break
+# Patch TargetAttributes for the application target (ProvisioningStyle + DevelopmentTeam),
+# matching balanced braces so nested blocks like SystemCapabilities never truncate the match.
+ta_head = re.search(r"\bTargetAttributes\s*=\s*\{", text)
+if ta_head:
+    # Find the target_id block inside TargetAttributes.
+    t_match = re.search(r"\b" + re.escape(target_id) + r"\s*=\s*\{", text[ta_head.end():])
+    if t_match:
+        block_start = ta_head.end() + t_match.end()
+        depth = 1
+        pos = block_start
+        while pos < len(text) and depth > 0:
+            ch = text[pos]
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+            pos += 1
+        if depth == 0:
+            block_end = pos - 1
+            block = text[block_start:block_end]
+            updated = re.sub(
+                r"([ \t]*ProvisioningStyle\s*=\s*)[^;]+;",
+                lambda gm: gm.group(1) + "Manual;",
+                block,
+            )
+            updated = re.sub(
+                r"([ \t]*DevelopmentTeam\s*=\s*)[^;]+;",
+                lambda gm: gm.group(1) + f"{team};",
+                updated,
+            )
+            text = text[:block_start] + updated + text[block_end:]
 
 # Patch the Release buildSettings block on the application target.
 cfg_pat = re.compile(
@@ -183,7 +194,7 @@ xcodebuild -exportArchive \
 
 ipa=''
 for candidate in "$work"/out/*.ipa; do
-  if [ -f "$candidate" ]; then
+  if [ -s "$candidate" ]; then
     ipa="$candidate"
     break
   fi
