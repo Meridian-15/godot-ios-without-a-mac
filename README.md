@@ -12,6 +12,8 @@ Getting that Mac took longer. GitHub gave up four times after 15 minutes in its 
 
 On a Mac mini M6 of ours, a minimal Godot 4.8 project exported in 8 seconds, and Xcode 27.3 compiled the unsigned iPhone app in 7.
 
+We're [Roomier](https://roomier.dev), and we rent out Macs. If your repository is private, or you want to open the exported project in Xcode yourself, you can do both on a rented Mac mini M6, with its desktop in your browser. Xcode 27.3 and the iPhone simulator are on it, and nobody asks for your ID. It's [US$15 a day](https://roomier.dev/mac/order?for=day&from=github), US$59 a week or US$139 a month. [What it's good for](#when-you-want-xcode-on-a-mac-from-windows)
+
 ## Free ways from Windows or Linux
 
 ### 1. GitHub Actions (free in public repositories, no Mac or Apple account)
